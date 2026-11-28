@@ -21,6 +21,7 @@ const currentWeek = () => D.weeks.find(w => w.end >= today()) || D.weeks.at(-1);
 function score(a,b,r){
   const s = {[a]:{w:0,l:0,life:0},[b]:{w:0,l:0,life:0}};
   if(r.type==="missed"){ s[a].w=s[a].l=s[b].w=s[b].l=1; }
+  else if(r.type==="summary") for(const [id,o] of [[a,b],[b,a]]){ s[id]={w:r.wins[id],l:r.wins[o],life:r.life[id]}; }
   else if(r.type==="forfeit"){ const win=r.by===a?b:a; s[win].w=3; s[r.by].l=3; }
   else for(const g of r.games){
     s[g.winner].w++; s[g.winner===a?b:a].l++;
@@ -127,9 +128,9 @@ function home(){
 }
 function schedule(){
   const now=currentWeek().week;
-  return page("Schedule","Ten weeks, and everyone plays each opponent twice.",`<h2>All matches</h2><div class="grid">${D.weeks.map(w=>`<section class="panel ${w.week===now?"now":""}"><h3>Week ${w.week}</h3><div class="note">${day(w.start)} to ${day(w.end)}</div>${w.matches.map(([a,b])=>{
+  return page("Schedule","Ten match weeks, with everyone playing each opponent twice. A one-week break follows weeks 2, 4, 6 and 8.",`<h2>All matches</h2><div class="grid">${D.weeks.map(w=>`<section class="panel ${w.week===now?"now":""}"><h3>Week ${w.week}</h3><div class="note">${day(w.start)} to ${day(w.end)}</div>${w.matches.map(([a,b])=>{
     const r=D.results[key(w.week,a,b)], s=r&&score(a,b,r);
-    return `<div class="row">${who(a)}<span>${s?`${s[a].w}–${s[b].w}${r.type!=="played"?` (${r.type})`:""}`:"vs"}</span>${who(b)}</div>`;}).join("")}</section>`).join("")}</div>`);
+    return `<div class="row">${who(a)}<span>${s?`${s[a].w}–${s[b].w}${["missed","forfeit"].includes(r.type)?` (${r.type})`:""}`:"vs"}</span>${who(b)}</div>`;}).join("")}</section>`).join("")}</div>`);
 }
 
 function players(id){
@@ -148,7 +149,7 @@ function players(id){
     const history=snaps.map((s,i)=>`<tr><td class="l">${weekName(s.week)}</td><td class="pts">${money(s.value)}</td><td>${i?money(s.value-snaps[i-1].value):"–"}</td><td>${s.added===null?"–":money(s.added)}</td><td>${s.moxValue===null?"–":money(s.moxValue)}</td></tr>`).join("");
     deck=`<div class="deckhead">${d.art?`<figure class="glass"><img src="${esc(d.art)}" alt="Card art for ${esc(d.commander)}"><figcaption>${credit({name:d.commander,artist:d.artist})}</figcaption></figure>`:""}<div class="panel"><div class="note">Current deck value</div><div class="big">${money(d.value)}</div><div>${esc(d.commander)}</div><p><a class="btn" href="${esc(d.url)}" target="_blank" rel="noopener">Open on Moxfield</a></p></div></div>
     <h3>Value by week</h3>${tableHTML(`<th class="l">Saved</th><th>Deck value</th><th>Change in value</th><th>Cards added</th><th>Moxfield total</th>`,history)}
-    <p class="note">Deck value uses TCGplayer Market Price from Scryfall on the day it was saved. Change in value includes price swings and removed cards. Cards added counts only cards new since the last saved week. Moxfield total is the figure shown on Moxfield when it was entered.</p>
+    <p class="note">Deck value is an estimate using TCGplayer Market Price from Scryfall on the day it was saved. Budgets use the Lightly Played price instead. Change in value includes price swings and removed cards. Cards added counts only cards new since the last saved week. Moxfield total is the figure shown on Moxfield when it was entered.</p>
     <section class="panel"><h3>Card list</h3><div>${total} cards</div>${total!==60?`<div class="bad">A league deck needs exactly 60 cards.</div>`:""}${dup.length?`<div class="bad">Duplicates: ${esc(dup.join(", "))}</div>`:""}${missing?`<div class="note">${missing} without a price, counted as $0.</div>`:""}${cardList(d.cards)}</section>`;
   }
   return page(esc(P(id).name),`${x.pts} points, ${x.w}–${x.l} in games, ${x.life} total life, ${money(b.left)} left to spend.`,
@@ -157,7 +158,7 @@ function players(id){
 function budgets(){
   const rows=D.players.map(p=>{const b=budget(p.id);return `<tr><td class="l">${who(p.id)}</td>${b.awards.map(a=>`<td>${a===null?"–":"$"+a}</td>`).join("")}<td>${money(b.spent)}</td><td class="pts ${b.left<0?"bad":""}">${money(b.left)}</td></tr>`}).join("");
   const buys=D.purchases.length?tableHTML(`<th class="l">Player</th><th class="l">Window</th><th class="l">Card</th><th>Price</th>`,D.purchases.map(x=>`<tr><td class="l">${who(x.player)}</td><td class="l">${WINDOWS[x.window]}</td><td class="l">${esc(x.card)}</td><td>${money(x.price)}</td></tr>`).join("")):`<p class="note">No purchases recorded yet.</p>`;
-  return page("Upgrade budgets","Prices are TCGplayer Market Price. Unspent money carries over.",`<h2>Balances</h2>${tableHTML(`<th class="l">Player</th>${WINDOWS.map(w=>`<th>${w}</th>`).join("")}<th>Spent</th><th>Left</th>`,rows)}
+  return page("Upgrade budgets","Cards are charged at the TCGplayer Lightly Played price, without shipping or tax. Unspent money carries over.",`<h2>Balances</h2>${tableHTML(`<th class="l">Player</th>${WINDOWS.map(w=>`<th>${w}</th>`).join("")}<th>Spent</th><th>Left</th>`,rows)}
   <p class="note">The initial amount comes from Draft Day finish. Later amounts appear once every match through that week is entered: top two get $5, middle two $8, bottom two $10. A red balance means overspent.</p><h2>Purchases</h2>${buys}`);
 }
 function prizes(){
@@ -172,10 +173,10 @@ function rules(){
   const s=(t,items)=>`<h2>${t}</h2><ul>${items.map(i=>`<li>${i}</li>`).join("")}</ul>`;
   return page("League rules","Fall 2026. One Draft Day, then a 10-week round robin.",`<div class="rules">
   ${s("Logistics",["Coordinate with your opponent and finish your match inside its one-week window.","Play online via Playgroup or in person.","Entry is $15 to the prize pool, plus the cost of your Draft Day booster packs. Expect about $100 over the season."])}
-  ${s("Draft Day",["Build a deck of at least 40 cards, only from drafted cards. Everything else is your sideboard.","Up to 4 copies of a card. Unlimited basic lands.","Standard 1v1, 20 life, best 2 of 3. First mulligan is free.","Ranked by win/loss record. Ties go to a one-game sudden-death playoff."])}
-  ${s("League matches",["1v1 Commander Brawl: exactly 60 cards including your commander.","Singleton except basic lands. Bracket 2–3. No tutors, no infinite combos, no proxies.","Your draft pool may serve as a sideboard.","25 life. Commander damage is off.","Play all 3 games, even after someone has won two."])}
+  ${s("Draft Day",["Build a deck of at least 40 cards, only from drafted cards. Everything else is your sideboard.","Up to 4 copies of a card. Unlimited basic lands.","Standard 1v1, 20 life, best 2 of 3. First mulligan is free.","Everyone plays everyone once.","Ranked by win/loss record. Ties go to a one-game sudden-death playoff."])}
+  ${s("League matches",["1v1 Commander Brawl: exactly 60 cards including your commander.","Singleton except basic lands. Bracket 2–3. No infinite combos. No tutors, except that land searches are allowed.","Your draft pool may serve as a sideboard, and you may swap cards between games.","25 life. Commander damage is off.","Play all 3 games, even after someone has won two."])}
   ${s("Scoring",["1 point per game won.","Tiebreaker: total life remaining across all games, negatives included. For example, 20, −5 and 4 total 19.","A match not played in its window counts 1–1.","If a player forfeits, the opponent wins 3–0."])}
-  ${s("Upgrades",["Upgrades are optional. Prices are checked against TCGplayer Market Price.","Starting budget is $10 to $20, set by Draft Day finish.","Every two weeks: top third gets $5, middle third $8, bottom third $10."])}
+  ${s("Upgrades",["Upgrades are optional. Every added card is charged at the TCGplayer Lightly Played price, whether you buy it or already own it. Shipping and tax do not count.","Prize pack cards may join your pool if you choose, charged to your improvement budget at the same price.","Unused budget carries over.","A one-week break follows each bi-weekly budget (after weeks 2, 4, 6 and 8) so cards can ship.","Send the commissioner your improvement list. Once a card is bought and listed, you may use it online on Playgroup or as a proxy until it arrives. No other proxies.","Starting budget is $10 to $20, set by Draft Day finish.","Every two weeks: top third gets $5, middle third $8, bottom third $10."])}
   ${s("Prizes",["1st 35%, 2nd 25%, 3rd 10% of the pool. The other 30% goes to weekly prizes and bounties."])}</div>`);
 }
 
