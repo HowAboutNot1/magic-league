@@ -2,7 +2,12 @@
  "league": {
   "name": "Magic: the League",
   "season": "Season 1",
-  "entryFee": 15
+  "entryFee": 15,
+  "draftDate": "2026-11-29",
+  "set": {
+   "code": "ecl",
+   "name": "Lorwyn Eclipsed"
+  }
  },
  "players": [
   {
@@ -228,41 +233,5 @@
    ]
   }
  ],
- "draft": [
-  null,
-  null,
-  null,
-  null,
-  null,
-  null
- ],
- "results": {},
- "purchases": [],
- "bounties": [],
- "decks": {
-  "rob": {
-   "draft": "",
-   "current": ""
-  },
-  "josh": {
-   "draft": "",
-   "current": ""
-  },
-  "baldy": {
-   "draft": "",
-   "current": ""
-  },
-  "chris": {
-   "draft": "",
-   "current": ""
-  },
-  "mike": {
-   "draft": "",
-   "current": ""
-  },
-  "keith": {
-   "draft": "",
-   "current": ""
-  }
- }
+ "records": []
 }
